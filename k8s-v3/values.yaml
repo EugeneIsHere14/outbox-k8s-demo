@@ -153,3 +153,9 @@ paymentService:
   image: payment-service:1.0.0
   replicas: 1
   port: 8080
+
+orderAnalytics:
+  enabled: true
+  syncWave: "4"
+  image: order-analytics:1.0.0
+  replicas: 1
