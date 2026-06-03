@@ -15,7 +15,7 @@ import org.apache.flink.connector.kafka.source.KafkaSource;
 import org.apache.flink.connector.kafka.source.enumerator.initializer.OffsetsInitializer;
 import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
-import org.apache.flink.streaming.api.windowing.assigners.TumblingEventTimeWindows;
+import org.apache.flink.streaming.api.windowing.assigners.TumblingProcessingTimeWindows;
 import org.apache.flink.streaming.api.windowing.time.Time;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,7 +38,7 @@ import java.util.Objects;
  * --kafka-brokers: Kafka bootstrap servers (default: localhost:9092)
  * --input-topic: Input topic with order events (default: order-events)
  * --output-topic: Output topic for statistics (default: order-statistics)
- * --window-size: Window size in seconds (default: 60)
+ * --window-size: Window size in seconds (default: 30)
  * --consumer-group: Kafka consumer group (default: order-analytics)
  */
 public class OrderAnalyticsJob {
@@ -47,7 +47,7 @@ public class OrderAnalyticsJob {
     private static final String DEFAULT_BROKERS = "localhost:9092";
     private static final String DEFAULT_INPUT_TOPIC = "order-events";
     private static final String DEFAULT_OUTPUT_TOPIC = "order-statistics";
-    private static final int DEFAULT_WINDOW_SECONDS = 60;
+    private static final int DEFAULT_WINDOW_SECONDS = 30;
     private static final String DEFAULT_CONSUMER_GROUP = "order-analytics";
 
     public static void main(String[] args) throws Exception {
@@ -111,7 +111,7 @@ public class OrderAnalyticsJob {
         // Aggregate statistics
         DataStream<OrderStatistics> statistics = orderEvents
                 .keyBy(event -> "all") // Single key for global aggregation
-                .window(TumblingEventTimeWindows.of(Time.seconds(windowSeconds)))
+                .window(TumblingProcessingTimeWindows.of(Time.seconds(windowSeconds)))
                 .aggregate(
                         new OrderStatisticsAggregateFunction(),
                         new StatisticsWindowFunction()
