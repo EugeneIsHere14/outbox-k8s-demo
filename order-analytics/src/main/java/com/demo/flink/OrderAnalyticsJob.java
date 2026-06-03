@@ -93,14 +93,8 @@ public class OrderAnalyticsJob {
         // Process stream
         DataStream<OrderEventFlinkDto> orderEvents = env
                 .fromSource(kafkaSource, WatermarkStrategy.noWatermarks(), "Kafka Source")
-                .map(json -> {
-                    OrderEventFlinkDto event = OrderEventJsonDeserializer.deserialize(json);
-                    if (event == null) {
-                        LOG.warn("Skipping invalid JSON: {}", json);
-                        return null;
-                    }
-                    return event;
-                })
+                .map(OrderEventJsonDeserializer::deserialize)
+                .returns(OrderEventFlinkDto.class)
                 .filter(Objects::nonNull)
                 .assignTimestampsAndWatermarks(
                         WatermarkStrategy.<OrderEventFlinkDto>forBoundedOutOfOrderness(Duration.ofSeconds(5))
@@ -121,6 +115,7 @@ public class OrderAnalyticsJob {
         // Output to Kafka
         statistics
                 .map(OrderStatisticsJsonSerializer::serialize)
+                .returns(String.class)
                 .filter(Objects::nonNull)
                 .sinkTo(kafkaSink)
                 .name("Output to Kafka");

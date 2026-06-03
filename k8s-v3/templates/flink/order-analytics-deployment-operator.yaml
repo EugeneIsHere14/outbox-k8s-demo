@@ -84,7 +84,7 @@ spec:
       - "--output-topic"
       - "order-statistics"
       - "--window-size"
-      - "60"
+      - "30"
       - "--consumer-group"
       - "order-analytics"
 {{- end }}
