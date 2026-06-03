@@ -3,6 +3,8 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: flink
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
 
 ---
 apiVersion: v1
@@ -10,12 +12,16 @@ kind: ServiceAccount
 metadata:
   name: order-analytics
   namespace: flink
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
 
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: order-analytics
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
 rules:
   - apiGroups: [""]
     resources: ["pods", "pods/log", "pods/status", "services", "configmaps", "events"]
@@ -29,6 +35,8 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
   name: order-analytics
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
@@ -44,6 +52,8 @@ kind: FlinkDeployment
 metadata:
   name: order-analytics
   namespace: flink
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
 spec:
   image: order-analytics:1.0.0
   imagePullPolicy: Never
