@@ -5,7 +5,7 @@ metadata:
   name: order-analytics
   namespace: flink
   annotations:
-    argocd.argoproj.io/sync-wave: {{ .Values.orderAnalytics.syncWave }}
+    argocd.argoproj.io/sync-wave: "{{ .Values.orderAnalytics.syncWave }}"
 
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -13,7 +13,7 @@ kind: ClusterRole
 metadata:
   name: order-analytics
   annotations:
-    argocd.argoproj.io/sync-wave: {{ .Values.orderAnalytics.syncWave }}
+    argocd.argoproj.io/sync-wave: "{{ .Values.orderAnalytics.syncWave }}"
 rules:
   - apiGroups: [""]
     resources: ["pods", "pods/log", "pods/status", "services", "configmaps", "events"]
@@ -28,7 +28,7 @@ kind: ClusterRoleBinding
 metadata:
   name: order-analytics
   annotations:
-    argocd.argoproj.io/sync-wave: {{ .Values.orderAnalytics.syncWave }}
+    argocd.argoproj.io/sync-wave: "{{ .Values.orderAnalytics.syncWave }}"
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
@@ -45,7 +45,7 @@ metadata:
   name: order-analytics
   namespace: flink
   annotations:
-    argocd.argoproj.io/sync-wave: {{ .Values.orderAnalytics.syncWave }}
+    argocd.argoproj.io/sync-wave: "{{ .Values.orderAnalytics.syncWave }}"
 spec:
   image: {{ .Values.orderAnalytics.image }}
   imagePullPolicy: IfNotPresent
