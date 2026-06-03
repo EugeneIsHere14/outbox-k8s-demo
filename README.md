@@ -898,3 +898,189 @@ Remove the test topic if needed:
   --delete \
   --topic orders-snapshot-cdc.orders.customers_snapshot_test
 ```
+
+---
+
+## Apache Flink Real-Time Analytics
+
+The project contains an optional `order-analytics` Flink job.
+
+Flow:
+
+```text
+order-events
+  -> order-analytics Flink job
+  -> order-statistics
+```
+
+The job:
+
+1. reads JSON order events from Kafka topic `order-events`
+2. aggregates orders in 60-second windows
+3. calculates order count, total amount, and average amount
+4. writes JSON statistics to Kafka topic `order-statistics`
+
+The Flink job is independent from `payment-service` and does not affect the existing JSON or Protobuf flows.
+
+### Build order-analytics image
+
+Build the JAR:
+
+```bash
+cd order-analytics
+mvn clean package -DskipTests
+```
+
+Build Docker image:
+
+```bash
+docker build -t order-analytics:1.0.0 .
+```
+
+Import image into k3d:
+
+```bash
+k3d image import order-analytics:1.0.0 -c demo-k8s-cluster
+```
+
+The Docker image contains the Flink job JAR at:
+
+```text
+/opt/flink/usrlib/order-analytics.jar
+```
+
+### Install Flink Kubernetes Operator
+
+Install the operator once per cluster:
+
+```bash
+helm repo add flink-operator-repo https://archive.apache.org/dist/flink/flink-kubernetes-operator-1.8.0/
+helm repo update
+
+kubectl create namespace flink-operator-system
+
+helm install flink-kubernetes-operator flink-operator-repo/flink-kubernetes-operator \
+  --namespace flink-operator-system \
+  --set webhook.create=false
+```
+
+Verify:
+
+```bash
+kubectl get pods -n flink-operator-system
+kubectl get crd | grep flink
+```
+
+Expected CRD:
+
+```text
+flinkdeployments.flink.apache.org
+```
+
+### Deploy via Argo CD
+
+The Flink manifests are located in `k8s-v3`.
+
+Required files:
+
+```text
+k8s-v3/templates/flink/order-analytics-deployment.yaml
+k8s-v3/templates/kafka-topics/order-statistics-topic.yaml
+```
+
+Deploy the branch through Argo CD as usual:
+
+```text
+push branch -> set targetRevision in Argo CD -> Sync
+```
+
+The deployment uses:
+
+```yaml
+image: order-analytics:1.0.0
+jarURI: local:///opt/flink/usrlib/order-analytics.jar
+```
+
+No S3 and no ConfigMap with JAR are required.
+
+### Check deployment
+
+```bash
+kubectl get pods -n flink
+kubectl get flinkdeployment -n flink
+kubectl describe flinkdeployment order-analytics -n flink
+kubectl logs -n flink -f deployment/order-analytics-jobmanager
+```
+
+Open Flink UI:
+
+```bash
+kubectl port-forward -n flink svc/order-analytics-rest 8081:8081
+```
+
+Then open:
+
+```text
+http://localhost:8081
+```
+
+### Test flow
+
+Port-forward order-service if needed:
+
+```bash
+kubectl port-forward -n demo-k8s svc/order-service 8080:8080
+```
+
+Create a regular JSON order:
+
+```bash
+curl -X POST http://localhost:8080/orders \
+  -H "Content-Type: application/json" \
+  -d '{
+    "customerName": "Flink Test",
+    "amount": 100.50
+  }'
+```
+
+Do not use `/orders/protobuf` for this Flink demo. The job reads JSON events from `order-events`.
+
+Read analytics output:
+
+```bash
+kubectl exec -it -n kafka kafka-kafka-0 -- bash
+
+/opt/kafka/bin/kafka-console-consumer.sh \
+  --bootstrap-server kafka-kafka-bootstrap:9092 \
+  --topic order-statistics \
+  --from-beginning
+```
+
+Expected output:
+
+```json
+{
+  "windowStart": 1717224000000,
+  "windowEnd": 1717224060000,
+  "orderCount": 1,
+  "totalAmount": 100.5,
+  "averageAmount": 100.5,
+  "timestamp": "2026-06-01T12:00:00Z"
+}
+```
+
+The result is emitted after the current 60-second window is closed.
+
+### Cleanup
+
+```bash
+kubectl delete flinkdeployment order-analytics -n flink
+kubectl delete namespace flink
+```
+
+Uninstall operator if it is no longer needed:
+
+```bash
+helm uninstall flink-kubernetes-operator -n flink-operator-system
+kubectl delete namespace flink-operator-system
+```

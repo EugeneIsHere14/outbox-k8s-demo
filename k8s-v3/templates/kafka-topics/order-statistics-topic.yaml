@@ -1,0 +1,17 @@
+{{- if .Values.orderStatisticsKafkaTopic.enabled }}
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: {{ .Values.orderStatisticsKafkaTopic.name }}
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: kafka
+  annotations:
+    argocd.argoproj.io/sync-wave: "{{ .Values.orderStatisticsKafkaTopic.syncWave }}"
+spec:
+  partitions: {{ .Values.orderStatisticsKafkaTopic.partitions }}
+  replicas: {{ .Values.orderStatisticsKafkaTopic.replicas }}
+  config:
+    min.insync.replicas: 1
+    cleanup.policy: delete
+{{- end }}
