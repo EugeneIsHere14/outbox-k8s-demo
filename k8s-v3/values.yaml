@@ -65,6 +65,13 @@ functionsOrderEventsKafkaTopic:
   partitions: 3
   replicas: 1
 
+orderStatisticsKafkaTopic:
+  enabled: true
+  syncWave: "2"
+  name: order-statistics
+  partitions: 3
+  replicas: 1
+
 functionsOrderEventsKafkaTopicDlq:
   enabled: true
   syncWave: "2"
@@ -146,3 +153,9 @@ paymentService:
   image: payment-service:1.0.0
   replicas: 1
   port: 8080
+
+orderAnalytics:
+  enabled: true
+  syncWave: "4"
+  image: order-analytics:1.0.0
+  replicas: 1

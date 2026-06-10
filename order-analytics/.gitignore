@@ -1,0 +1,15 @@
+target/
+*.jar
+*.class
+.idea/
+*.iml
+.DS_Store
+.classpath
+.project
+.settings/
+.vscode/
+*.swp
+*.swo
+*~
+.gradle/
+build/
