@@ -6,8 +6,6 @@ import com.demo.flink.dto.OrderStatistics;
 import com.demo.flink.function.OrderStatisticsAggregateFunction;
 import com.demo.flink.function.StatisticsWindowFunction;
 import com.demo.flink.serializer.OrderStatisticsJsonSerializer;
-import org.apache.flink.api.common.eventtime.SerializableTimestampAssigner;
-import org.apache.flink.api.common.eventtime.WatermarkStrategy;
 import org.apache.flink.api.common.serialization.SimpleStringSchema;
 import org.apache.flink.connector.kafka.sink.KafkaRecordSerializationSchema;
 import org.apache.flink.connector.kafka.sink.KafkaSink;
@@ -19,9 +17,6 @@ import org.apache.flink.streaming.api.windowing.assigners.TumblingProcessingTime
 import org.apache.flink.streaming.api.windowing.time.Time;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.time.Duration;
-import java.util.Objects;
 
 /**
  * Flink job for real-time order analytics.
@@ -52,9 +47,6 @@ public class OrderAnalyticsJob {
 
     public static void main(String[] args) throws Exception {
         final StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
-
-        // Enable event time processing
-        env.getConfig().setAutoWatermarkInterval(5000); // 5 seconds
 
         // Parse parameters
         String kafkaBrokers = getArgument(args, "--kafka-brokers", DEFAULT_BROKERS);
@@ -92,15 +84,11 @@ public class OrderAnalyticsJob {
 
         // Process stream
         DataStream<OrderEventFlinkDto> orderEvents = env
-                .fromSource(kafkaSource, WatermarkStrategy.noWatermarks(), "Kafka Source")
-                .map(OrderEventJsonDeserializer::deserialize)
+                .fromSource(kafkaSource, org.apache.flink.api.common.eventtime.WatermarkStrategy.noWatermarks(), "Kafka Source")
+                .map((String json) -> OrderEventJsonDeserializer.deserialize(json))
                 .returns(OrderEventFlinkDto.class)
-                .filter(Objects::nonNull)
-                .assignTimestampsAndWatermarks(
-                        WatermarkStrategy.<OrderEventFlinkDto>forBoundedOutOfOrderness(Duration.ofSeconds(5))
-                                .withTimestampAssigner((SerializableTimestampAssigner<OrderEventFlinkDto>) (event, recordTimestamp) -> event.getTimestamp())
-                )
-                .name("Parse and Watermark Events");
+                .filter((OrderEventFlinkDto event) -> event != null)
+                .name("Parse Events");
 
         // Aggregate statistics
         DataStream<OrderStatistics> statistics = orderEvents
@@ -114,9 +102,9 @@ public class OrderAnalyticsJob {
 
         // Output to Kafka
         statistics
-                .map(OrderStatisticsJsonSerializer::serialize)
+                .map((OrderStatistics stats) -> OrderStatisticsJsonSerializer.serialize(stats))
                 .returns(String.class)
-                .filter(Objects::nonNull)
+                .filter((String json) -> json != null && !json.isBlank())
                 .sinkTo(kafkaSink)
                 .name("Output to Kafka");
 
